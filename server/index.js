@@ -6,8 +6,8 @@ const cors = require("cors");
 const { connect } = require("./config/db");
 
 const app = express();
-
-const allowedOrigin = ["http://localhost:5173"];
+const ALLOW_ORIGIN = process.env.BACKEND_URL;
+const allowedOrigin = ["http://localhost:5173", ALLOW_ORIGIN];
 
 app.use(express.json());
 app.use(
