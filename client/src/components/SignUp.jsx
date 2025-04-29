@@ -4,65 +4,86 @@ import {
   Button,
   Typography,
   Grid,
-  Container,
   Box,
   MenuItem,
   Select,
   InputLabel,
   FormControl,
+  InputAdornment,
 } from "@mui/material";
-import axios from "axios";
-import { useNavigate } from "react-router-dom";
-import { styled, width } from "@mui/system";
+import PersonIcon from '@mui/icons-material/Person';
+import PhoneIcon from '@mui/icons-material/Phone';
+import EmailIcon from '@mui/icons-material/Email';
+import LockIcon from '@mui/icons-material/Lock';
+import HomeIcon from '@mui/icons-material/Home';
+import WorkIcon from '@mui/icons-material/Work';
+import { styled } from "@mui/system";
+import { Link, useNavigate } from "react-router-dom";
 import axiosInstance from "../api/axios";
 
-// Styled component for the root container with background image
+// Root container with full-screen background
 const Root = styled(Box)({
-  height: "100vh",
-  width: "100vw",
+  minHeight: "100vh",
+  width: "100%",
   backgroundImage:
-    "url(https://thumbs.dreamstime.com/b/empty-wooden-table-vibrant-outdoor-market-background-ambiance-340142885.jpg)", // Replace with your background image URL
+    "url(https://thumbs.dreamstime.com/b/empty-wooden-table-vibrant-outdoor-market-background-ambiance-340142885.jpg)",
   backgroundSize: "cover",
   backgroundPosition: "center",
   display: "flex",
   justifyContent: "center",
   alignItems: "center",
+  padding: "20px",
 });
 
-const FormContainer = styled(Box)({
-  backgroundColor: "rgba(255, 255, 255, 0.8)", // Slightly transparent white background for the form
-  padding: "40px",
-  borderRadius: "8px",
-  maxWidth: "450px",
+// Container for the form with responsive full width
+const FormContainer = styled(Box)(({ theme }) => ({
+  backgroundColor: "rgba(255, 255, 255, 0.9)",
+  backdropFilter: "blur(10px)",
+  padding: theme.spacing(5),
+  borderRadius: theme.spacing(1.5),
   width: "100%",
-  boxShadow: "0 4px 8px rgba(0, 0, 0, 0.2)",
-});
+  maxWidth: "600px",
+  boxShadow: "0 12px 24px rgba(0, 0, 0, 0.2)",
+}));
 
-const Title = styled(Typography)({
-  fontWeight: "600",
-  marginBottom: "20px",
+const Title = styled(Typography)(({ theme }) => ({
+  fontWeight: 700,
+  marginBottom: theme.spacing(3),
   textAlign: "center",
-  color: "#333",
-});
+  color: "#2c3e50",
+}));
 
-const ErrorMessage = styled(Typography)({
-  color: "red",
-  marginBottom: "20px",
-  fontSize: "14px",
+const ErrorMessage = styled(Typography)(({ theme }) => ({
+  color: theme.palette.error.main,
+  marginBottom: theme.spacing(2),
+  fontSize: "0.9rem",
   textAlign: "center",
-});
+}));
 
-const SubmitButton = styled(Button)({
-  marginTop: "20px",
-  padding: "12px",
-  fontSize: "16px",
-  borderRadius: "5px",
-  backgroundColor: "#1976d2",
-  "&:hover": {
-    backgroundColor: "#1565c0",
+const SubmitButton = styled(Button)(({ theme }) => ({
+  marginTop: theme.spacing(3),
+  padding: theme.spacing(1.5),
+  fontSize: "1rem",
+  borderRadius: theme.spacing(1),
+  backgroundColor: theme.palette.primary.main,
+  textTransform: "none",
+  boxShadow: theme.shadows[3],
+  '&:hover': {
+    backgroundColor: theme.palette.primary.dark,
+    boxShadow: theme.shadows[6],
   },
-});
-
+}));
+const RegisterLink = styled(Typography)(({ theme }) => ({
+  marginTop: theme.spacing(2),
+  fontSize: "0.9rem",
+  textAlign: "center",
+  color: theme.palette.primary.main,
+  textDecoration: "none",
+  '&:hover': {
+    textDecoration: 'underline',
+  },
+  display: 'block'
+}));
 const SignUp = () => {
   const [formData, setFormData] = useState({
     name: "",
@@ -75,89 +96,74 @@ const SignUp = () => {
   const [error, setError] = useState("");
   const navigate = useNavigate();
 
-  // Handle form input changes
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setFormData((prevData) => ({
-      ...prevData,
-      [name]: value,
-    }));
+    if (name === "phone") {
+      const cleaned = value.replace(/\D/g, "").slice(0, 10);
+      setFormData((prev) => ({ ...prev, [name]: cleaned }));
+    } else {
+      setFormData((prev) => ({ ...prev, [name]: value }));
+    }
   };
 
-  // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (formData.phone.length < 10) {
+      setError("Phone number must be 10 digits.");
+      return;
+    }
     try {
-      const response = await axiosInstance.post("/signup", formData);
-      // Redirect to login after successful signup
+      await axiosInstance.post("/signup", formData);
       navigate("/");
     } catch (err) {
-      setError(err.response.data.message || "Something went wrong.");
+      setError(err.response?.data?.message || "Something went wrong.");
     }
   };
 
   return (
     <Root>
       <FormContainer>
-        <Title variant="h4">Sign Up</Title>
+        <Title variant="h4">Create Your Account</Title>
         {error && <ErrorMessage>{error}</ErrorMessage>}
-        <form onSubmit={handleSubmit}>
-          <Grid
-            sx={{ display: "flex", flexDirection: "column" }}
-            container
-            spacing={2}
-          >
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Name"
-                name="name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Phone"
-                name="phone"
-                value={formData.phone}
-                onChange={handleChange}
-                required
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Email"
-                name="email"
-                value={formData.email}
-                onChange={handleChange}
-                required
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Password"
-                name="password"
-                type="password"
-                value={formData.password}
-                onChange={handleChange}
-                required
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <FormControl fullWidth required>
-                <InputLabel id="role-label">Role</InputLabel>
+        <form onSubmit={handleSubmit} noValidate>
+          <Grid container spacing={2}>
+            {[
+              { label: "Full Name", name: "name", icon: <PersonIcon /> },
+              { label: "Phone", name: "phone", icon: <PhoneIcon />, helper: "10 digits" },
+              { label: "Email", name: "email", icon: <EmailIcon /> },
+              { label: "Password", name: "password", icon: <LockIcon />, type: "password" },
+              { label: "Address", name: "address", icon: <HomeIcon /> },
+            ].map(({ label, name, icon, helper, type }) => (
+              <Grid item size={12} key={name}>
+                <TextField
+                  fullWidth
+                  variant="outlined"
+                  label={label}
+                  name={name}
+                  type={type || "text"}
+                  value={formData[name]}
+                  onChange={handleChange}
+                  helperText={helper}
+                  InputProps={{
+                    startAdornment: (
+                      <InputAdornment position="start">
+                        {icon}
+                      </InputAdornment>
+                    ),
+                  }}
+                />
+              </Grid>
+            ))}
+            <Grid item size={12}>
+              <FormControl fullWidth variant="outlined" required>
+                <InputLabel id="role-label">Select Role</InputLabel>
                 <Select
                   labelId="role-label"
-                  id="role"
                   name="role"
                   value={formData.role}
                   onChange={handleChange}
-                  label="Role"
+                  label="Select Role"
+                  startAdornment={<WorkIcon sx={{ mr: 1 }} />}
                 >
                   <MenuItem value="farmer">Farmer</MenuItem>
                   <MenuItem value="trader">Trader</MenuItem>
@@ -165,28 +171,16 @@ const SignUp = () => {
                 </Select>
               </FormControl>
             </Grid>
-            <Grid item xs={12}>
-              <TextField
-                fullWidth
-                label="Address"
-                name="address"
-                value={formData.address}
-                onChange={handleChange}
-                required
-              />
-            </Grid>
-            <Grid item xs={12}>
-              <SubmitButton
-                variant="contained"
-                color="primary"
-                type="submit"
-                fullWidth
-              >
+           
+          </Grid> <Grid item size={12}>
+              <Button type="submit" color="primary" variant="contained" sx={{mt:2}} fullWidth>
                 Sign Up
-              </SubmitButton>
+              </Button>
             </Grid>
-          </Grid>
         </form>
+        <Link to="/">
+            <RegisterLink>have an account? Login here</RegisterLink>
+          </Link>
       </FormContainer>
     </Root>
   );

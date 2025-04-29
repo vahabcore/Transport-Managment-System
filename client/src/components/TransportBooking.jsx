@@ -437,7 +437,7 @@ const TransportBookingTable = () => {
             {paymentMethod === "upi" && (
               <Box textAlign="center" mt={2}>
                 <img
-                  src="https://via.placeholder.com/200?text=UPI+QR+Code"
+                  src="https://tse1.mm.bing.net/th/id/OIP.a0PuPtuLj_XJBKK_lWEg_gHaHa?rs=1&pid=ImgDetMain"
                   alt="UPI QR Code"
                   style={{ maxWidth: "100%" }}
                 />
