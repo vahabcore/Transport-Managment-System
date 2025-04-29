@@ -3,21 +3,39 @@ dotenv.config();
 const express = require("express");
 
 const cors = require("cors");
+
 const { connect } = require("./config/db");
 
 const app = express();
-const ALLOW_ORIGIN = process.env.BACKEND_URL;
-const allowedOrigin = ["http://localhost:5173", ALLOW_ORIGIN];
+
+const ALLOW_ORIGIN = "https://transport-managment-system-xi.vercel.app/";
+const allowedOrigin = ["http://localhost:5173", ALLOW_ORIGIN].filter(Boolean);
 
 app.use(express.json());
+
 app.use(
   cors({
-    origin: allowedOrigin, // Allow only your frontend URL
+    origin: function (origin, callback) {
+      if (!origin || allowedOrigin.includes(origin)) {
+        callback(null, true);
+      } else {
+        callback(new Error("Not allowed by CORS"));
+      }
+    },
+    credentials: true,
     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
-    credentials: true, // Allow credentials like cookies or authorization headers
   })
 );
 
+// Optional: Handle CORS error globally
+app.use((err, req, res, next) => {
+  if (err.message === "Not allowed by CORS") {
+    return res
+      .status(403)
+      .json({ error: "CORS policy does not allow this origin." });
+  }
+  next(err);
+});
 //---------------connection------------------
 connect();
 
