@@ -43,10 +43,13 @@ const transportBookingSchema = new mongoose.Schema(
       enum: ["pending", "accepted", "completed", "cancelled"],
       default: "pending",
     },
+    paymentStatus: {
+      type: String,
+      default: "pending",
+    },
   },
   { timestamps: true }
 );
-
 
 const Booking = mongoose.model("Booking", transportBookingSchema);
 module.exports = Booking;

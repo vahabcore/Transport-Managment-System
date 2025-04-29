@@ -102,7 +102,11 @@ const SignUp = () => {
         <Title variant="h4">Sign Up</Title>
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <form onSubmit={handleSubmit}>
-          <Grid sx={{display:"flex" , flexDirection : "column"}} container spacing={2}>
+          <Grid
+            sx={{ display: "flex", flexDirection: "column" }}
+            container
+            spacing={2}
+          >
             <Grid item xs={12}>
               <TextField
                 fullWidth

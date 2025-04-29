@@ -3,7 +3,6 @@
 const User = require("../../models/user");
 const bcrypt = require("bcryptjs");
 
-
 const signup = async (req, res) => {
   try {
     const { name, phone, email, password, role, address } = req.body;
@@ -47,5 +46,4 @@ const signup = async (req, res) => {
   }
 };
 
-
-module.exports = {signup}
+module.exports = { signup };

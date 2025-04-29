@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import {
   Drawer,
   List,
@@ -7,18 +7,16 @@ import {
   ListItemText,
   Box,
   Typography,
+  Divider,
 } from "@mui/material";
 import { CgProfile } from "react-icons/cg";
 import { IoIosLogOut } from "react-icons/io";
 
 const Dashboard = () => {
-  const [open, setOpen] = useState(true);
   const [userRole, setUserRole] = useState(null);
 
   useEffect(() => {
-    const role = localStorage.getItem("userRole"); // fetch from localStorage
-    console.log(role);
-    setUserRole(role);
+    setUserRole(localStorage.getItem("userRole"));
   }, []);
 
   const handleLogout = () => {
@@ -28,100 +26,71 @@ const Dashboard = () => {
   };
 
   const renderSidebarItems = () => {
-    switch (userRole) {
-      case "farmer":
-        return (
-          <>
-            <ListItem button component={Link} to="/home">
-              <ListItemText primary="Home" />
-            </ListItem>
-            <ListItem button component={Link} to="/manage-goods">
-              <ListItemText primary="Add Goods" />
-            </ListItem>
-            <ListItem button component={Link} to="/view-traders">
-              <ListItemText primary="View Traders" />
-            </ListItem>
-            <ListItem button component={Link} to="/view-transporters">
-              <ListItemText primary="View Transporters" />
-            </ListItem>
-            <ListItem button component={Link} to="/requests">
-              <ListItemText primary="View Your Bookings" />
-            </ListItem>
-            <ListItem button component={Link} to="/orders">
-              <ListItemText primary="Order Requests" />
-            </ListItem>
-          </>
-        );
-      case "trader":
-        return (
-          <>
-            <ListItem button component={Link} to="/home">
-              <ListItemText primary="Home" />
-            </ListItem>
-            <ListItem button component={Link} to="/manage-goods">
-              <ListItemText primary="Goods List" />
-            </ListItem>
-            <ListItem button component={Link} to="/orders">
-              <ListItemText primary="Your Orders" />
-            </ListItem>
-            <ListItem button component={Link} to="/view-transporters">
-              <ListItemText primary="View Transporters" />
-            </ListItem>
-            <ListItem button component={Link} to="/requests">
-              <ListItemText primary="View Your Bookings" />
-            </ListItem>
-          </>
-        );
-      case "transporter":
-        return (
-          <>
-            <ListItem button component={Link} to="/home">
-              <ListItemText primary="Home" />
-            </ListItem>
-            <ListItem button component={Link} to="/requests">
-              <ListItemText primary="Requests" />
-            </ListItem>
-            <ListItem button component={Link} to="/view-transporters">
-              <ListItemText primary="Manage Your Vehicles" />
-            </ListItem>
-          </>
-        );
-      default:
-        return null;
-    }
+    const items = {
+      admin: [
+        { to: "/home", label: "Home" },
+        { to: "/manage-goods", label: "Add Goods" },
+        { to: "/view-traders", label: "View Traders" },
+        { to: "/view-transporters", label: "View Transporters" },
+        { to: "/requests", label: "Your Bookings" },
+        { to: "/orders", label: "Order Requests" },
+      ],
+      farmer: [
+        { to: "/home", label: "Home" },
+        { to: "/manage-goods", label: "Add Goods" },
+        { to: "/view-traders", label: "View Traders" },
+        { to: "/view-transporters", label: "View Transporters" },
+        { to: "/requests", label: "Your Bookings" },
+        { to: "/orders", label: "Order Requests" },
+      ],
+      trader: [
+        { to: "/home", label: "Home" },
+        { to: "/manage-goods", label: "Goods List" },
+        { to: "/orders", label: "Your Orders" },
+        { to: "/view-transporters", label: "View Transporters" },
+        { to: "/requests", label: "Your Bookings" },
+      ],
+      transporter: [
+        { to: "/home", label: "Home" },
+        { to: "/requests", label: "Requests" },
+        { to: "/view-transporters", label: "Manage Vehicles" },
+      ],
+    };
+    return (items[userRole] || []).map(({ to, label }) => (
+      <SidebarLink key={to} to={to} label={label} />
+    ));
   };
 
   return (
-    <Box sx={{ display: "flex" }}>
-      {/* Sidebar */}
+    <Box
+      sx={{ display: "flex", minHeight: "100vh", backgroundColor: "#f9f9f9" }}
+    >
       <Drawer
         sx={{
-          width: 250, // Increased width for better visibility
+          width: 260,
           flexShrink: 0,
           "& .MuiDrawer-paper": {
-            width: 250, // Match width here as well
+            width: 260,
             boxSizing: "border-box",
-            backgroundColor: "#f5f5f5",
-            paddingTop: "20px", // Add padding at the top if necessary
+            backgroundColor: "#fff",
+            boxShadow: "2px 0 8px rgba(0,0,0,0.05)",
+            borderRight: "1px solid #eee",
             display: "flex",
             flexDirection: "column",
           },
         }}
         variant="permanent"
         anchor="left"
-        open={open}
       >
-        <Box sx={{ padding: 2 }}>
+        <Box sx={{ p: 3 }}>
           <Typography
-          
-            variant="h6"
+            variant="h5"
             sx={{
-              textAlign: "center",
               fontWeight: "bold",
-              marginBottom: 2,
-              color: "#333", // Add color to the text for better visibility
+              color: "#1976d2",
+              textAlign: "center",
+              mb: 3,
             }}
-            
           >
             {userRole
               ? `${
@@ -131,82 +100,63 @@ const Dashboard = () => {
           </Typography>
         </Box>
 
-        {/* Sidebar List */}
-        <List sx={{ flexGrow: 1 }}>{renderSidebarItems()}</List>
+        <Divider />
 
-        {/* Profile and Logout Buttons */}
-        <Box sx={{ marginTop: "auto" }}>
-          <List>
-            {/* Profile Button */}
-            <ListItem
-              button
-              component={Link}
-              to="/profile"
-              sx={{
-                padding: "10px 20px", // Adjust padding
-                borderRadius: "8px", // Rounded corners
-                backgroundColor: "#f0f0f0",
-                display: "flex",
-                alignItems: "center", // Ensure the icon and text are aligned vertically
-                "&:hover": {
-                  backgroundColor: "#e0e0e0", // Slightly darker background on hover
-                  transition: "all 0.3s ease", // Smooth transition for hover effect
-                },
-              }}
-            >
-              {/* Profile Icon */}
-              <CgProfile
-                style={{
-                  marginRight: "10px",
-                  fontSize: "1.5rem",
-                  color: "#333",
-                }}
-              />
-              <ListItemText
-                primary="Profile"
-                sx={{
-                  fontSize: "1rem", // Adjust font size
-                  fontWeight: "700", // Set font weight
-                  color: "#333", // Set text color
-                  textAlign: "left", // Align text to the left
-                }}
-              />
-            </ListItem>
+        <List sx={{ flexGrow: 1, px: 1 }}>{renderSidebarItems()}</List>
 
-            {/* Logout Button */}
-            <ListItem
-              button
-              onClick={handleLogout}
-              sx={{
-                padding: "10px 20px", // Adjust padding
-                width: "100%",
-                backgroundColor: "#ff5252",
-                color: "#fff",
-                display: "flex",
-                alignItems: "center", // Ensure the icon and text are aligned vertically
-                "&:hover": { backgroundColor: "#ff1744" },
-              }}
-            >
-              {/* Logout Icon */}
-              <IoIosLogOut
-                style={{
-                  marginRight: "10px",
-                  fontSize: "1.5rem",
-                  color: "#fff",
-                }}
-              />
-              <ListItemText
-                primary="Logout"
-                sx={{ textAlign: "left", color: "#fff" }} // Align text to the left and change text color to white
-              />
-            </ListItem>
-          </List>
-        </Box>
+        <Divider />
+
+        <List sx={{ px: 1, pt: 1 }}>
+          <SidebarLink to="/profile" label="Profile" Icon={CgProfile} />
+          <ListItem
+            button
+            onClick={handleLogout}
+            sx={{
+              mt: 1,
+              borderRadius: 2,
+              bgcolor: "#f44336",
+              color: "#fff",
+              "&:hover": { bgcolor: "#d32f2f" },
+            }}
+          >
+            <IoIosLogOut style={{ marginRight: 12, fontSize: 24 }} />
+            <ListItemText primary="Logout" />
+          </ListItem>
+        </List>
       </Drawer>
-
-      {/* Main Content */}
-      {/* You can add main content here */}
     </Box>
+  );
+};
+
+const SidebarLink = ({ to, label, Icon }) => {
+  const location = useLocation();
+  const isActive = location.pathname === to;
+
+  return (
+    <ListItem
+      button
+      component={Link}
+      to={to}
+      selected={isActive}
+      sx={{
+        mb: 1,
+        borderRadius: 2,
+        py: 1.2,
+        px: 2,
+        bgcolor: isActive ? "#1976d2" : "",
+        color: isActive ? "#fff" : "#000",
+        "&.Mui-selected": {
+          bgcolor: "#e3f2fd", // light blue background when active
+        },
+        "&:hover": {
+          bgcolor: isActive ? "#e3f2fd" : "#f0f4ff",
+          transition: "all 0.3s ease",
+        },
+      }}
+    >
+      {Icon && <Icon style={{ marginRight: 12, fontSize: 24 }} />}
+      <ListItemText primary={label} />
+    </ListItem>
   );
 };
 

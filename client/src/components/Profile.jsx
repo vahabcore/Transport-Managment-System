@@ -1,244 +1,231 @@
+// UserProfile.js
 import React, { useEffect, useState } from "react";
 import {
+  Box,
   Button,
   Typography,
-  Box,
-  Modal,
-  TextField,
   Grid,
   Card,
   CardContent,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  useTheme,
+  Avatar,
+  IconButton,
+  Chip,
+  Stack,
 } from "@mui/material";
-import { CgProfile } from "react-icons/cg";
-
+import {
+  CgProfile,
+  CgMail,
+  CgPhone,
+  CgHome,
+  CgEditBlackPoint,
+} from "react-icons/cg";
 import axiosInstance from "../api/axios";
 
 const UserProfile = () => {
+  const theme = useTheme();
   const [user, setUser] = useState(null);
-  const [openModal, setOpenModal] = useState(false);
-  const [updatedUser, setUpdatedUser] = useState({
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
     name: "",
     email: "",
     phone: "",
     address: "",
   });
-  const fetchUserProfile = async () => {
+
+  const fetchUser = async () => {
     try {
       const id = localStorage.getItem("id");
-      const response = await axiosInstance.get(`/getUserById/${id}`, {
-        headers: {
-          Authorization: `Bearer ${localStorage.getItem("token")}`,
-        },
+      const res = await axiosInstance.get(`/getUserById/${id}`, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
       });
-      // Set the user data for display and pre-fill the modal
-      setUser(response.data.user);
-      setUpdatedUser(response.data.user); // Pre-fill form with existing user data
-    } catch (error) {
-      console.error("Error fetching user profile", error);
+      setUser(res.data.user);
+      setForm(res.data.user);
+    } catch (err) {
+      console.error(err);
     }
   };
 
-  // Fetch user data from API
   useEffect(() => {
-    
+    fetchUser();
+  }, []);
 
-    fetchUserProfile();
-  }, []); // This ensures that data is fetched only once when component mounts
-
-  const handleOpenModal = () => {
-    setOpenModal(true);
-  };
-
-  const handleCloseModal = () => {
-    setOpenModal(false);
-  };
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setUpdatedUser({ ...updatedUser, [name]: value });
-  };
-
-  const handleSaveProfile = async () => {
+  const handleOpen = () => setOpen(true);
+  const handleClose = () => setOpen(false);
+  const handleChange = (e) =>
+    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
+  const handleSave = async () => {
     try {
       const id = localStorage.getItem("id");
-      const response = await axiosInstance.patch(
-        `/updateUser/${id}`,
-        updatedUser,
-        {
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token")}`,
-          },
-        }
-      );
-
-      setUser(response.data); // Update the user state with updated info
-      setUpdatedUser(response.data); // Update form with new profile data
-      setOpenModal(false); // Close modal after saving
-      fetchUserProfile();
-    } catch (error) {
-      console.error("Error updating user profile", error);
+      const res = await axiosInstance.patch(`/updateUser/${id}`, form, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      setUser(res.data);
+      handleClose();
+      fetchUser();
+    } catch (err) {
+      console.error(err);
     }
   };
 
   return (
     <Box
       sx={{
-        padding: 4,
-        maxWidth: "900px",
-        margin: "auto",
-        backgroundColor: "#f4f4f9",
+        p: 4,
+        maxWidth: 800,
+        mx: "auto",
+        bgcolor: theme.palette.background.paper,
         borderRadius: 2,
+        boxShadow: 3,
       }}
     >
-      <Typography
-        variant="h4"
-        fontWeight="bold"
-        mb={3}
-        textAlign="center"
-        color="primary"
+      {/* Header */}
+      <Box
+        sx={{
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          mb: 3,
+        }}
       >
-        <CgProfile style={{ marginRight: "10px" }} /> Profile
-      </Typography>
+        <Avatar
+          sx={{
+            bgcolor: theme.palette.primary.main,
+            width: 56,
+            height: 56,
+            mr: 2,
+          }}
+        >
+          <CgProfile size={32} />
+        </Avatar>
+        <Typography variant="h4" color="primary">
+          My Profile
+        </Typography>
+        <IconButton
+          onClick={handleOpen}
+          sx={{
+            ml: 2,
+            bgcolor: theme.palette.secondary.light,
+            "&:hover": { bgcolor: theme.palette.secondary.main, color: "#fff" },
+          }}
+        >
+          <CgEditBlackPoint />
+        </IconButton>
+      </Box>
 
-      {/* Display User Profile */}
       {user && (
-        <Card sx={{ marginBottom: 3, boxShadow: 3, borderRadius: 2 }}>
+        <Card
+          sx={{
+            mb: 3,
+            boxShadow: 2,
+            borderLeft: `6px solid ${theme.palette.primary.main}`,
+            borderRadius: 2,
+          }}
+        >
           <CardContent>
-            <Grid container spacing={3}>
-              <Grid item xs={12} sm={6}>
-                <Typography variant="h6" color="textPrimary">
-                  <strong>Name:</strong> {user.name}
+            <Stack spacing={2}>
+              {/* Name */}
+              <Box>
+                <Typography variant="subtitle2" color="textSecondary">
+                  Name
                 </Typography>
-                <Typography variant="body1" color="textSecondary">
-                  <strong>Email:</strong> {user.email}
-                </Typography>
-                <Typography variant="body1" color="textSecondary">
-                  <strong>Phone:</strong> {user.phone}
-                </Typography>
-                <Typography variant="body1" color="textSecondary">
-                  <strong>Address:</strong> {user.address}
-                </Typography>
-              </Grid>
-            </Grid>
+                <Typography variant="h6">{user.name}</Typography>
+              </Box>
+              {/* Email */}
+              <Chip
+                icon={<CgMail />}
+                label={user.email}
+                variant="outlined"
+                sx={{ alignSelf: "flex-start" }}
+              />
+              {/* Phone */}
+              <Chip
+                icon={<CgPhone />}
+                label={user.phone}
+                color="success"
+                variant="outlined"
+                sx={{ alignSelf: "flex-start" }}
+              />
+              {/* Address */}
+              <Chip
+                icon={<CgHome />}
+                label={user.address || "-"}
+                color="info"
+                variant="outlined"
+                sx={{ alignSelf: "flex-start" }}
+              />
+            </Stack>
           </CardContent>
         </Card>
       )}
 
-      {/* Edit Profile Button */}
-      <Box sx={{ display: "flex", justifyContent: "center" }}>
-        <Button
-          variant="contained"
-          color="primary"
-          onClick={handleOpenModal}
-          sx={{
-            padding: "12px 36px",
-            fontSize: "16px",
-            borderRadius: 2,
-            boxShadow: 2,
-            "&:hover": {
-              backgroundColor: "#1976d2", // Darker blue on hover
-            },
-          }}
-        >
-          Edit Profile
-        </Button>
-      </Box>
-
-      {/* Modal for Editing Profile */}
-      <Modal open={openModal} onClose={handleCloseModal}>
-        <Box
-          sx={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            backgroundColor: "white",
-            padding: 4,
-            borderRadius: 3,
-            boxShadow: 24,
-            minWidth: "400px",
-            maxWidth: "600px",
-          }}
-        >
-          <Typography variant="h6" mb={3} textAlign="center" color="primary">
-            Edit Profile
-          </Typography>
-
-          <TextField
-            label="Name"
-            variant="outlined"
-            fullWidth
-            value={updatedUser.name}
-            onChange={handleInputChange}
-            name="name"
-            sx={{ mb: 2 }}
-          />
-          <TextField
-            label="Email"
-            variant="outlined"
-            fullWidth
-            value={updatedUser.email}
-            onChange={handleInputChange}
-            name="email"
-            sx={{ mb: 2 }}
-            disabled
-          />
-          <TextField
-            label="Phone"
-            variant="outlined"
-            fullWidth
-            value={updatedUser.phone}
-            onChange={handleInputChange}
-            name="phone"
-            sx={{ mb: 2 }}
-          />
-          <TextField
-            label="Address"
-            variant="outlined"
-            fullWidth
-            value={updatedUser.address}
-            onChange={handleInputChange}
-            name="address"
-            sx={{ mb: 3 }}
-          />
-
-          {/* Modal Buttons */}
-          <Box sx={{ display: "flex", justifyContent: "space-between" }}>
-            <Button
-              variant="contained"
-              color="primary"
-              onClick={handleSaveProfile}
-              sx={{
-                padding: "10px 30px",
-                fontWeight: "bold",
-                borderRadius: 2,
-                boxShadow: 2,
-                "&:hover": {
-                  backgroundColor: "#1976d2",
-                },
-              }}
-            >
-              Save
-            </Button>
-            <Button
-              variant="outlined"
-              onClick={handleCloseModal}
-              sx={{
-                padding: "10px 30px",
-                fontWeight: "bold",
-                borderRadius: 2,
-                borderColor: "#1976d2",
-                "&:hover": {
-                  borderColor: "#0d47a1",
-                  backgroundColor: "#e3f2fd",
-                },
-              }}
-            >
-              Cancel
-            </Button>
-          </Box>
-        </Box>
-      </Modal>
+      {/* Edit Dialog */}
+      <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
+        <DialogTitle>Edit Profile</DialogTitle>
+        <DialogContent dividers>
+          <Grid container spacing={2}>
+            <Grid item xs={12}>
+              <TextField
+                label="Name"
+                name="name"
+                fullWidth
+                value={form.name}
+                onChange={handleChange}
+                InputProps={{
+                  startAdornment: <CgProfile style={{ marginRight: 8 }} />,
+                }}
+              />
+            </Grid>
+            <Grid item xs={12}>
+              <TextField
+                label="Email"
+                name="email"
+                fullWidth
+                value={form.email}
+                disabled
+                InputProps={{
+                  startAdornment: <CgMail style={{ marginRight: 8 }} />,
+                }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Phone"
+                name="phone"
+                fullWidth
+                value={form.phone}
+                onChange={handleChange}
+                InputProps={{
+                  startAdornment: <CgPhone style={{ marginRight: 8 }} />,
+                }}
+              />
+            </Grid>
+            <Grid item xs={12} sm={6}>
+              <TextField
+                label="Address"
+                name="address"
+                fullWidth
+                value={form.address}
+                onChange={handleChange}
+                InputProps={{
+                  startAdornment: <CgHome style={{ marginRight: 8 }} />,
+                }}
+              />
+            </Grid>
+          </Grid>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={handleClose}>Cancel</Button>
+          <Button variant="contained" onClick={handleSave}>
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

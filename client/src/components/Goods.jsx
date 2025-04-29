@@ -1,3 +1,4 @@
+// Goods.jsx
 import React, { useState, useEffect } from "react";
 import {
   Box,
@@ -12,21 +13,38 @@ import {
   Paper,
   Typography,
   Tooltip,
-  Modal,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
   TextField,
   FormControlLabel,
   Checkbox,
+  Chip,
+  useTheme,
+  Grid,
 } from "@mui/material";
-import { CiEdit } from "react-icons/ci";
-import { AiFillDelete } from "react-icons/ai";
+import {
+  Add,
+  Edit,
+  Delete,
+  Inventory2,
+  AttachMoney,
+  CalendarMonth,
+  LocationOn,
+  Person,
+  Phone,
+  LocalShipping,
+} from "@mui/icons-material";
 import axiosInstance from "../api/axios";
 
 const Goods = () => {
+  const theme = useTheme();
   const [goods, setGoods] = useState([]);
-  const [openGoodsModal, setOpenGoodsModal] = useState(false);
-  const [openOrderModal, setOpenOrderModal] = useState(false);
-  const [currentGood, setCurrentGood] = useState(null);
-  const [formData, setFormData] = useState({
+  const [openGood, setOpenGood] = useState(false);
+  const [openOrder, setOpenOrder] = useState(false);
+  const [current, setCurrent] = useState(null);
+  const [form, setForm] = useState({
     name: "",
     quantity: "",
     pricePerUnit: "",
@@ -34,441 +52,364 @@ const Goods = () => {
     description: "",
     available: true,
   });
-  const [orderData, setOrderData] = useState({
+  const [order, setOrder] = useState({
     quantity: 1,
     deliveryAddress: "",
     deliveryDate: "",
   });
+  const role = localStorage.getItem("userRole");
 
   useEffect(() => {
     fetchGoods();
   }, []);
 
   const fetchGoods = async () => {
-    try {
-      const token = localStorage.getItem("token");
-      const id = localStorage.getItem("id");
-      const role = localStorage.getItem("userRole");
-      const url = role === "farmer" ? `/getFarmerGoods/${id}` : "/getAllGoods";
-      const response = await axiosInstance.get(url, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      setGoods(response.data.goods);
-    } catch (error) {
-      console.error("Failed to fetch goods:", error);
-    }
+    const token = localStorage.getItem("token");
+    const id = localStorage.getItem("id");
+    const url = role === "farmer" ? `/getFarmerGoods/${id}` : "/getAllGoods";
+    const res = await axiosInstance.get(url, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    setGoods(res.data.goods || []);
   };
 
-  const handleOpenGoodsModal = (good = null) => {
-    if (good) {
-      setCurrentGood(good);
-      setFormData({
-        name: good.name,
-        quantity: good.quantity,
-        pricePerUnit: good.pricePerUnit,
-        unit: good.unit,
-        description: good.description,
-        available: good.available,
-      });
-    } else {
-      setCurrentGood(null);
-      setFormData({
-        name: "",
-        quantity: "",
-        pricePerUnit: "",
-        unit: "kg",
-        description: "",
-        available: true,
-      });
-    }
-    setOpenGoodsModal(true);
+  const openGoodDialog = (g = null) => {
+    setCurrent(g);
+    setForm(
+      g
+        ? { ...g }
+        : {
+            name: "",
+            quantity: "",
+            pricePerUnit: "",
+            unit: "kg",
+            description: "",
+            available: true,
+          }
+    );
+    setOpenGood(true);
   };
+  const closeGoodDialog = () => setOpenGood(false);
 
-  const handleCloseGoodsModal = () => {
-    setOpenGoodsModal(false);
+  const openOrderDialog = (g) => {
+    setCurrent(g);
+    setOrder({ quantity: 1, deliveryAddress: "", deliveryDate: "" });
+    setOpenOrder(true);
   };
+  const closeOrderDialog = () => setOpenOrder(false);
 
   const handleFormChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === "checkbox" ? checked : value,
-    }));
+    setForm((f) => ({ ...f, [name]: type === "checkbox" ? checked : value }));
   };
 
-  const handleFormSubmit = async (e) => {
+  const submitGood = async (e) => {
     e.preventDefault();
     const token = localStorage.getItem("token");
     const id = localStorage.getItem("id");
-    try {
-      if (currentGood) {
-        await axiosInstance.patch(`/goods/${currentGood._id}`, formData, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      } else {
-        await axiosInstance.post(
-          "/createGoods",
-          { ...formData, farmer: id },
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          }
-        );
-      }
-      fetchGoods();
-      handleCloseGoodsModal();
-    } catch (error) {
-      console.error("Failed to submit form:", error);
+    if (current) {
+      await axiosInstance.patch(`/goods/${current._id}`, form, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+    } else {
+      await axiosInstance.post(
+        "/createGoods",
+        { ...form, farmer: id },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
     }
+    fetchGoods();
+    closeGoodDialog();
   };
 
-  const handleDelete = async (id) => {
+  const deleteGood = async (id) => {
     if (window.confirm("Are you sure you want to delete this good?")) {
-      try {
-        const token = localStorage.getItem("token");
-        await axiosInstance.delete(`/goods/${id}`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        fetchGoods();
-      } catch (error) {
-        console.error("Failed to delete good:", error);
-      }
+      const token = localStorage.getItem("token");
+      await axiosInstance.delete(`/goods/${id}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      fetchGoods();
     }
-  };
-
-  const handleOpenOrderModal = (good) => {
-    setCurrentGood(good);
-    setOrderData({
-      quantity: 1,
-      deliveryAddress: "",
-      deliveryDate: "",
-    });
-    setOpenOrderModal(true);
-  };
-
-  const handleCloseOrderModal = () => {
-    setOpenOrderModal(false);
   };
 
   const handleOrderChange = (e) => {
     const { name, value } = e.target;
-    setOrderData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setOrder((o) => ({ ...o, [name]: value }));
   };
 
-  const handleOrderSubmit = async (e) => {
+  const submitOrder = async (e) => {
     e.preventDefault();
     const token = localStorage.getItem("token");
-    const traderId = localStorage.getItem("id");
-
-    try {
-      await axiosInstance.post(
-        "/purchase-orders",
-        {
-          trader: traderId,
-          goods: currentGood._id,
-          quantity: orderData.quantity,
-          pricePerUnit: currentGood.pricePerUnit,
-          totalAmount: orderData.quantity * currentGood.pricePerUnit,
-          deliveryAddress: orderData.deliveryAddress,
-          deliveryDate: orderData.deliveryDate,
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      alert("Order placed successfully!");
-      setOpenOrderModal(false);
-    } catch (error) {
-      console.error("Failed to place order:", error);
-      alert("Failed to place order!");
-    }
+    const trader = localStorage.getItem("id");
+    await axiosInstance.post(
+      "/purchase-orders",
+      {
+        trader,
+        goods: current._id,
+        quantity: order.quantity,
+        pricePerUnit: current.pricePerUnit,
+        totalAmount: order.quantity * current.pricePerUnit,
+        deliveryAddress: order.deliveryAddress,
+        deliveryDate: order.deliveryDate,
+      },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    closeOrderDialog();
+    alert("Order placed successfully!");
   };
 
-  const role = localStorage.getItem("userRole");
-
   return (
-    <Box sx={{ padding: 3 }}>
-      {/* Top Bar */}
-      <Box
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          mb: 3,
-        }}
-      >
-        <Typography variant="h5" fontWeight="bold">
-          Goods List
+    <Box sx={{ p: 3 }}>
+      {/* Header */}
+      <Box sx={{ display: "flex", justifyContent: "space-between", mb: 3 }}>
+        <Typography variant="h4" fontWeight="bold" color="primary">
+          <Inventory2 sx={{ verticalAlign: "middle", mr: 1 }} />
+          Goods Inventory
         </Typography>
         {role === "farmer" && (
           <Button
             variant="contained"
-            color="primary"
-            onClick={() => handleOpenGoodsModal()}
+            startIcon={<Add />}
+            onClick={() => openGoodDialog()}
+            sx={{ backgroundColor: theme.palette.success.main }}
           >
-            Add Goods
+            Add Good
           </Button>
         )}
       </Box>
 
-      {/* Goods Table */}
-      <TableContainer component={Paper} sx={{ borderRadius: 2 }}>
+      {/* Table */}
+      <TableContainer component={Paper} sx={{ borderRadius: 3, boxShadow: 3 }}>
         <Table>
-          <TableHead sx={{ backgroundColor: "#f5f5f5" }}>
+          <TableHead sx={{ backgroundColor: theme.palette.primary.light }}>
             <TableRow>
               <TableCell>
-                <strong>Sr No</strong>
+                <strong>#</strong>
               </TableCell>
               <TableCell>
-                <strong>Name</strong>
+                <Inventory2 sx={{ mr: 1 }} />
+                Name
               </TableCell>
+              <TableCell>Qty</TableCell>
               <TableCell>
-                <strong>Quantity</strong>
+                <AttachMoney sx={{ mr: 1 }} />
+                Price/Unit
               </TableCell>
-              <TableCell>
-                <strong>Price / Unit</strong>
-              </TableCell>
-              <TableCell>
-                <strong>Unit</strong>
-              </TableCell>
-              <TableCell>
-                <strong>Description</strong>
-              </TableCell>
-              <TableCell>
-                <strong>Available</strong>
-              </TableCell>
+              <TableCell>Unit</TableCell>
+              <TableCell>Description</TableCell>
+              <TableCell>Available</TableCell>
               {role !== "farmer" && (
                 <>
                   <TableCell>
-                    <strong>Farmer Name</strong>
+                    <Person sx={{ mr: 1 }} />
+                    Farmer
                   </TableCell>
                   <TableCell>
-                    <strong>Farmer Phone No</strong>
+                    <Phone sx={{ mr: 1 }} />
+                    Phone
                   </TableCell>
                 </>
               )}
-              <TableCell align="center">
-                <strong>Actions</strong>
-              </TableCell>
+              <TableCell align="center">Actions</TableCell>
             </TableRow>
           </TableHead>
 
           <TableBody>
-            {goods.length > 0 ? (
-              goods.map((good, index) => (
-                <TableRow key={good._id}>
-                  <TableCell>{index + 1}</TableCell>
-                  <TableCell>{good.name}</TableCell>
-                  <TableCell>{good.quantity}</TableCell>
-                  <TableCell>₹{good.pricePerUnit}</TableCell>
-                  <TableCell>{good.unit}</TableCell>
-                  <TableCell>{good.description || "N/A"}</TableCell>
-                  <TableCell>{good.available ? "Yes" : "No"}</TableCell>
+            {goods.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={role === "farmer" ? 8 : 10} align="center">
+                  No goods found.
+                </TableCell>
+              </TableRow>
+            ) : (
+              goods.map((g, i) => (
+                <TableRow key={g._id} hover>
+                  <TableCell>{i + 1}</TableCell>
+                  <TableCell>{g.name}</TableCell>
+                  <TableCell>{g.quantity}</TableCell>
+                  <TableCell
+                    sx={{
+                      fontWeight: "bold",
+                      color: theme.palette.success.dark,
+                    }}
+                  >
+                    ₹{g.pricePerUnit}
+                  </TableCell>
+                  <TableCell>{g.unit}</TableCell>
+                  <TableCell>{g.description || "-"}</TableCell>
+                  <TableCell>
+                    <Chip
+                      label={g.available ? "Yes" : "No"}
+                      color={g.available ? "success" : "error"}
+                      size="small"
+                    />
+                  </TableCell>
                   {role !== "farmer" && (
                     <>
-                      <TableCell>{good.farmer?.name || "N/A"}</TableCell>
-                      <TableCell>{good.farmer?.phone || "N/A"}</TableCell>
+                      <TableCell>{g.farmer?.name}</TableCell>
+                      <TableCell>{g.farmer?.phone}</TableCell>
                     </>
                   )}
-
                   <TableCell align="center">
-                    {role === "farmer" && (
+                    {role === "farmer" ? (
                       <>
                         <Tooltip title="Edit">
                           <IconButton
                             color="primary"
-                            onClick={() => handleOpenGoodsModal(good)}
+                            onClick={() => openGoodDialog(g)}
                           >
-                            <CiEdit />
+                            <Edit />
                           </IconButton>
                         </Tooltip>
                         <Tooltip title="Delete">
                           <IconButton
                             color="error"
-                            onClick={() => handleDelete(good._id)}
+                            onClick={() => deleteGood(g._id)}
                           >
-                            <AiFillDelete />
+                            <Delete />
                           </IconButton>
                         </Tooltip>
                       </>
-                    )}
-
-                    {role === "trader" && (
-                      <Tooltip title="Order">
-                        <span>
-                          <Button
-                            variant="contained"
-                            color="success"
-                            size="small"
-                            onClick={() => handleOpenOrderModal(good)}
-                          >
-                            Order
-                          </Button>
-                        </span>
-                      </Tooltip>
+                    ) : (
+                      <Button
+                        startIcon={<LocalShipping />}
+                        variant="contained"
+                        size="small"
+                        onClick={() => openOrderDialog(g)}
+                        sx={{
+                          background: `linear-gradient(to right, ${theme.palette.secondary.main}, )`,
+                          color: "#fff",
+                          borderRadius: 3,
+                          textTransform: "none",
+                          "&:hover": {
+                            background: `linear-gradient(to right, ${theme.palette.secondary.dark}, ${theme.palette.secondary.main})`,
+                          },
+                        }}
+                      >
+                        Order
+                      </Button>
                     )}
                   </TableCell>
                 </TableRow>
               ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={10} align="center">
-                  No goods found.
-                </TableCell>
-              </TableRow>
             )}
           </TableBody>
         </Table>
       </TableContainer>
 
-      {/* Goods Modal */}
-      <Modal open={openGoodsModal} onClose={handleCloseGoodsModal}>
-        <Box
-          component="form"
-          onSubmit={handleFormSubmit}
-          sx={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            width: 400,
-            bgcolor: "background.paper",
-            borderRadius: 2,
-            boxShadow: 24,
-            p: 4,
-          }}
-        >
-          <Typography variant="h6" mb={2}>
-            {currentGood ? "Edit Good" : "Add Good"}
-          </Typography>
-
-          <TextField
-            label="Name"
-            name="name"
-            fullWidth
-            margin="normal"
-            value={formData.name}
-            onChange={handleFormChange}
-            required
-          />
-          <TextField
-            label="Quantity"
-            name="quantity"
-            type="number"
-            fullWidth
-            margin="normal"
-            value={formData.quantity}
-            onChange={handleFormChange}
-            required
-          />
-          <TextField
-            label="Price Per Unit"
-            name="pricePerUnit"
-            type="number"
-            fullWidth
-            margin="normal"
-            value={formData.pricePerUnit}
-            onChange={handleFormChange}
-            required
-          />
-          <TextField
-            label="Unit"
-            name="unit"
-            fullWidth
-            margin="normal"
-            value={formData.unit}
-            onChange={handleFormChange}
-          />
-          <TextField
-            label="Description"
-            name="description"
-            fullWidth
-            margin="normal"
-            value={formData.description}
-            onChange={handleFormChange}
-          />
-          <FormControlLabel
-            control={
-              <Checkbox
-                name="available"
-                checked={formData.available}
-                onChange={handleFormChange}
-              />
-            }
-            label="Available"
-          />
-
-          <Box sx={{ mt: 2, display: "flex", justifyContent: "flex-end" }}>
-            <Button type="submit" variant="contained" color="primary">
-              {currentGood ? "Update" : "Add"}
-            </Button>
+      {/* Good Dialog */}
+      <Dialog open={openGood} onClose={closeGoodDialog} maxWidth="xs" fullWidth>
+        <DialogTitle>{current ? "Edit Good" : "Add Good"}</DialogTitle>
+        <DialogContent dividers>
+          <Box component="form" sx={{ display: "grid", gap: 2 }}>
+            <TextField
+              label="Name"
+              name="name"
+              value={form.name}
+              onChange={handleFormChange}
+              fullWidth
+            />
+            <Grid container spacing={2}>
+              <Grid item xs={6}>
+                <TextField
+                  label="Quantity"
+                  name="quantity"
+                  type="number"
+                  value={form.quantity}
+                  onChange={handleFormChange}
+                  fullWidth
+                />
+              </Grid>
+              <Grid item xs={6}>
+                <TextField
+                  label="Price/Unit"
+                  name="pricePerUnit"
+                  type="number"
+                  value={form.pricePerUnit}
+                  onChange={handleFormChange}
+                  fullWidth
+                />
+              </Grid>
+            </Grid>
+            <TextField
+              label="Unit"
+              name="unit"
+              value={form.unit}
+              onChange={handleFormChange}
+              fullWidth
+            />
+            <TextField
+              label="Description"
+              name="description"
+              value={form.description}
+              onChange={handleFormChange}
+              fullWidth
+              multiline
+              rows={2}
+            />
+            <FormControlLabel
+              control={
+                <Checkbox
+                  name="available"
+                  checked={form.available}
+                  onChange={handleFormChange}
+                />
+              }
+              label="Available"
+            />
           </Box>
-        </Box>
-      </Modal>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeGoodDialog}>Cancel</Button>
+          <Button variant="contained" onClick={submitGood}>
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
 
-      {/* Order Modal */}
-      <Modal open={openOrderModal} onClose={handleCloseOrderModal}>
-        <Box
-          component="form"
-          onSubmit={handleOrderSubmit}
-          sx={{
-            position: "absolute",
-            top: "50%",
-            left: "50%",
-            transform: "translate(-50%, -50%)",
-            width: 400,
-            bgcolor: "background.paper",
-            borderRadius: 2,
-            boxShadow: 24,
-            p: 4,
-          }}
-        >
-          <Typography variant="h6" mb={2}>
-            Place Order
-          </Typography>
-
-          <TextField
-            label="Quantity"
-            name="quantity"
-            type="number"
-            fullWidth
-            margin="normal"
-            value={orderData.quantity}
-            onChange={handleOrderChange}
-            required
-          />
-          <TextField
-            label="Delivery Address"
-            name="deliveryAddress"
-            fullWidth
-            margin="normal"
-            value={orderData.deliveryAddress}
-            onChange={handleOrderChange}
-            required
-          />
-          <TextField
-            label="Delivery Date"
-            name="deliveryDate"
-            type="date"
-            fullWidth
-            margin="normal"
-            value={orderData.deliveryDate}
-            onChange={handleOrderChange}
-            InputLabelProps={{
-              shrink: true,
-            }}
-            required
-          />
-
-          <Box sx={{ mt: 2, display: "flex", justifyContent: "flex-end" }}>
-            <Button type="submit" variant="contained" color="success">
-              Place Order
-            </Button>
+      {/* Order Dialog */}
+      <Dialog
+        open={openOrder}
+        onClose={closeOrderDialog}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Place Order</DialogTitle>
+        <DialogContent dividers>
+          <Box component="form" sx={{ display: "grid", gap: 2 }}>
+            <TextField
+              label="Quantity"
+              name="quantity"
+              type="number"
+              value={order.quantity}
+              onChange={handleOrderChange}
+              fullWidth
+            />
+            <TextField
+              label="Delivery Address"
+              name="deliveryAddress"
+              value={order.deliveryAddress}
+              onChange={handleOrderChange}
+              fullWidth
+            />
+            <TextField
+              label="Delivery Date"
+              name="deliveryDate"
+              type="date"
+              value={order.deliveryDate}
+              onChange={handleOrderChange}
+              InputLabelProps={{ shrink: true }}
+              fullWidth
+            />
           </Box>
-        </Box>
-      </Modal>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeOrderDialog}>Cancel</Button>
+          <Button variant="contained" color="success" onClick={submitOrder}>
+            Order
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

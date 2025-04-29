@@ -35,10 +35,6 @@ const createTransportBooking = async (req, res) => {
       return res.status(404).json({ message: "Transporter not found." });
     }
 
-  
-
-   
- 
     // Check if goods exist
     // const goodsDetails = await Goods.findById(goods);
     // if (!goodsDetails) {
@@ -50,7 +46,7 @@ const createTransportBooking = async (req, res) => {
 
     const newBooking = new TransportBooking({
       // farmer: req.user._id, // Assuming the user is already authenticated
-      transporter : transporterDetails.user,
+      transporter: transporterDetails.user,
       farmer,
       // goods,
       pickupLocation,
@@ -121,8 +117,7 @@ const getTransportBookingById = async (req, res) => {
       .json({ message: "Server error while fetching transport booking." });
   }
 };
-
-// Update transport booking (e.g., update status or cost)
+// Update transport booking (e.g., update status, cost, or paymentStatus)
 const updateTransportBooking = async (req, res) => {
   try {
     const { id } = req.params;
@@ -132,6 +127,7 @@ const updateTransportBooking = async (req, res) => {
       transportRatePerKm,
       pickupLocation,
       dropLocation,
+      paymentStatus, // ⬅️ pick up paymentStatus
     } = req.body;
 
     const booking = await TransportBooking.findById(id);
@@ -139,15 +135,16 @@ const updateTransportBooking = async (req, res) => {
       return res.status(404).json({ message: "Transport booking not found." });
     }
 
-    // Update booking details
+    // Update booking fields if provided
     if (bookingStatus) booking.bookingStatus = bookingStatus;
     if (distanceInKm !== undefined) booking.distanceInKm = distanceInKm;
     if (transportRatePerKm !== undefined)
       booking.transportRatePerKm = transportRatePerKm;
     if (pickupLocation) booking.pickupLocation = pickupLocation;
     if (dropLocation) booking.dropLocation = dropLocation;
+    if (paymentStatus) booking.paymentStatus = paymentStatus; // ⬅️ set paymentStatus
 
-    // Only update totalCost if both distance and rate are valid numbers
+    // Recalculate totalCost if we have valid numbers
     if (
       typeof booking.distanceInKm === "number" &&
       !isNaN(booking.distanceInKm) &&
@@ -171,7 +168,6 @@ const updateTransportBooking = async (req, res) => {
   }
 };
 
-
 // Delete transport booking
 const deleteTransportBooking = async (req, res) => {
   try {
@@ -193,7 +189,6 @@ const deleteTransportBooking = async (req, res) => {
       .json({ message: "Server error while deleting transport booking." });
   }
 };
-
 
 module.exports = {
   createTransportBooking,

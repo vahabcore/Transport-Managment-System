@@ -10,8 +10,8 @@ const userSchema = new mongoose.Schema(
       trim: true,
     },
     email: {
-        type : String,
-        required: true
+      type: String,
+      required: true,
     },
     phone: {
       type: String,
@@ -24,7 +24,7 @@ const userSchema = new mongoose.Schema(
     },
     role: {
       type: String,
-      enum: ["farmer", "transporter", "trader"],
+      enum: ["farmer", "transporter", "trader", "admin"],
       required: true,
     },
     address: {
@@ -35,5 +35,5 @@ const userSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const User = mongoose.model('User',  userSchema);
-module.exports = User ;
+const User = mongoose.model("User", userSchema);
+module.exports = User;

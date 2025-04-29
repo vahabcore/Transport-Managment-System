@@ -9,8 +9,8 @@ const {
 } = require("../controllers/purchaseOrder.js/purchaseOrderSchema");
 
 const {
-  getPurchaseOrdersByFarmer
-}= require('../controllers/purchaseOrder.js/purchaseOrdersByFarmerId')
+  getPurchaseOrdersByFarmer,
+} = require("../controllers/purchaseOrder.js/purchaseOrdersByFarmerId");
 
 // Routes for purchase orders
 router.get("/getPurchaseOrdersByFarmer/:id", getPurchaseOrdersByFarmer);

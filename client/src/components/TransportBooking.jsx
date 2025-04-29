@@ -1,3 +1,4 @@
+// TransportBookingTable.jsx
 import React, { useState, useEffect } from "react";
 import {
   Box,
@@ -9,385 +10,490 @@ import {
   TableRow,
   Paper,
   Button,
+  IconButton,
   Tooltip,
   Typography,
-  Modal,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
   TextField,
+  Chip,
+  useTheme,
+  Stack,
 } from "@mui/material";
-import { CiEdit } from "react-icons/ci";
-import { AiFillDelete } from "react-icons/ai";
-import axiosInstance from "../api/axios"; // Assuming you have axios setup
+import {
+  Dashboard as DashboardIcon,
+  Person,
+  Phone,
+  LocationOn,
+  Straighten,
+  AttachMoney,
+  Edit,
+  Delete,
+  Payment,
+  CreditCard,
+} from "@mui/icons-material";
+import axiosInstance from "../api/axios";
+
+const statusColors = {
+  pending: { color: "warning", label: "Pending" },
+  accepted: { color: "success", label: "Accepted" },
+  completed: { color: "info", label: "Completed" },
+  cancelled: { color: "error", label: "Cancelled" },
+};
 
 const TransportBookingTable = () => {
+  const theme = useTheme();
+
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [userRole, setUserRole] = useState("");
-  const [editModalOpen, setEditModalOpen] = useState(false);
-  const [editData, setEditData] = useState({
-    _id: "",
-    distanceInKm: Number,
-    transportRatePerKm: Number,
-    totalCost: Number,
+  const [editOpen, setEditOpen] = useState(false);
+  const [editData, setEditData] = useState({});
+
+  // Payment dialog state
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [currentBooking, setCurrentBooking] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("");
+  const [cardDetails, setCardDetails] = useState({
+    number: "",
+    expiry: "",
+    cvv: "",
   });
 
   useEffect(() => {
-    fetchBookings();
     const role = localStorage.getItem("userRole");
     setUserRole(role);
+    fetchBookings(role);
   }, []);
 
-  const fetchBookings = async () => {
+  const fetchBookings = async (role) => {
+    setLoading(true);
     try {
       const id = localStorage.getItem("id");
-      const role = localStorage.getItem("userRole");
-      let apiUrl = "";
-
-      if (role === "farmer" || role ==="trader") {
-        apiUrl = `/getBookingsByFarmerId/${id}`;
-      } else if (role === "transporter") {
-        apiUrl = `/getBookingsByTransporterId/${id}`;
-      } else {
-        console.error("Unsupported role for fetching bookings.");
-        setLoading(false);
-        return;
-      }
-
-      const response = await axiosInstance.get(apiUrl);
-      setBookings(response.data.bookings);
-      setLoading(false);
-      // console.log(response.data.bookings);
-    } catch (error) {
-      console.error("Failed to fetch bookings:", error);
+      const url =
+        role === "transporter"
+          ? `/getBookingsByTransporterId/${id}`
+          : `/getBookingsByFarmerId/${id}`;
+      const { data } = await axiosInstance.get(url, {
+        headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+      });
+      setBookings(data.bookings || []);
+    } catch (err) {
+      console.error("Fetch bookings error:", err);
+    } finally {
       setLoading(false);
     }
   };
 
-  const handleAction = async (id, action) => {
-    try {
-      const token = localStorage.getItem("token");
-      await axiosInstance.patch(
-        `/bookings/${id}`,
-        { bookingStatus: action },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      fetchBookings(); // Refresh after action
-    } catch (error) {
-      console.error("Failed to update booking status:", error);
-    }
+  const handleAction = (id, action) => async () => {
+    await axiosInstance.patch(
+      `/bookings/${id}`,
+      { bookingStatus: action },
+      { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+    );
+    fetchBookings(userRole);
   };
 
-  const handleEdit = (booking) => {
-    console.log(booking)
-    setEditData({
-      _id: booking._id,
-      distanceInKm: booking.distanceInKm,
-      transportRatePerKm: booking.transportRatePerKm,
-      totalCost: booking.totalCost,
+  const handleEdit = (b) => {
+    setEditData({ ...b });
+    setEditOpen(true);
+  };
+  const handleDelete = (id) => async () => {
+    await axiosInstance.delete(`/bookings/${id}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
     });
-    console.log(editData);
-    setEditModalOpen(true);
+    fetchBookings(userRole);
   };
 
-  const handleDelete = async (id) => {
-    try {
-      await axiosInstance.delete(`/bookings/${id}`);
-      fetchBookings(); // Refresh after delete
-    } catch (error) {
-      console.error("Failed to delete booking:", error);
-    }
-  };
-
-  const handleModalChange = (e) => {
+  const handleChange = (e) => {
     const { name, value } = e.target;
-    let updatedData = { ...editData, [name]: value };
-
-    // Auto-calculate totalCost when distance or rate changes
+    const upd = { ...editData, [name]: +value || value };
     if (name === "distanceInKm" || name === "transportRatePerKm") {
-      const distance =
-        name === "distanceInKm" ? value : updatedData.distanceInKm;
-      const rate =
-        name === "transportRatePerKm" ? value : updatedData.transportRatePerKm;
-      updatedData.totalCost = distance * rate;
+      upd.totalCost = upd.distanceInKm * upd.transportRatePerKm;
     }
-
-    setEditData(updatedData);
+    setEditData(upd);
   };
 
-  const handleModalSubmit = async (e) => {
-    e.preventDefault();
-    try {
-      console.log("editData._id:", editData._id);
-      const token = localStorage.getItem("token");
+  const handleSave = async () => {
+    await axiosInstance.patch(`/bookings/${editData._id}`, editData, {
+      headers: { Authorization: `Bearer ${localStorage.getItem("token")}` },
+    });
+    setEditOpen(false);
+    fetchBookings(userRole);
+  };
 
-      await axiosInstance.patch(
-        `/bookings/${editData._id}`,
-        {
-          pickupLocation: editData.pickupLocation,
-          dropLocation: editData.dropLocation,
-          distanceInKm: editData.distanceInKm,
-          transportRatePerKm: editData.transportRatePerKm,
-          totalCost: editData.totalCost,
-        },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
+  // --- PAYMENT HANDLERS ---
+  const openPaymentDialog = (booking) => {
+    setCurrentBooking(booking);
+    setPaymentMethod("");
+    setCardDetails({ number: "", expiry: "", cvv: "" });
+    setPaymentOpen(true);
+  };
 
-      setEditModalOpen(false);
-      fetchBookings(); // Refresh list
-    } catch (error) {
-      console.error("Failed to update booking:", error);
-    }
+  const handleCardChange = (e) => {
+    const { name, value } = e.target;
+    setCardDetails((cd) => ({ ...cd, [name]: value }));
+  };
+
+  const confirmPayment = async () => {
+    if (!currentBooking) return;
+
+    // send paymentStatus to backend
+    await axiosInstance.patch(
+      `/bookings/${currentBooking._id}`,
+      { paymentStatus: "paid" },
+      { headers: { Authorization: `Bearer ${localStorage.getItem("token")}` } }
+    );
+
+    setPaymentOpen(false);
+    fetchBookings(userRole);
   };
 
   if (loading) {
-    return <Typography>Loading...</Typography>;
+    return (
+      <Box p={4} textAlign="center">
+        <Typography>Loading…</Typography>
+      </Box>
+    );
   }
 
   return (
-    <Box sx={{ padding: 3 }}>
-      <Typography variant="h5" fontWeight="bold" mb={3}>
-        Transport Booking List
-      </Typography>
+    <Box p={4} sx={{ background: theme.palette.background.default }}>
+      {/* Header */}
+      <Box display="flex" alignItems="center" mb={3}>
+        <DashboardIcon fontSize="large" color="primary" />
+        <Typography variant="h5" fontWeight="bold" color="primary" ml={1}>
+          Transport Bookings
+        </Typography>
+      </Box>
 
-      <TableContainer component={Paper}>
+      {/* Table */}
+      <TableContainer
+        component={Paper}
+        sx={{ borderRadius: 3, boxShadow: 4, overflow: "hidden" }}
+      >
         <Table>
-          <TableHead sx={{ backgroundColor: "#f5f5f5" }}>
+          <TableHead sx={{ backgroundColor: theme.palette.primary.light }}>
             <TableRow>
-              <TableCell>
-                <strong>Sr No</strong>
+              <TableCell sx={{ color: "#000" }}>#</TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <Person fontSize="small" sx={{ mr: 0.5 }} />
+                {userRole === "transporter" ? "Farmer" : "Transporter"}
               </TableCell>
-              {userRole === "transporter" && (
-                <TableCell>
-                  <strong>Farmer</strong>
-                </TableCell>
-              )}
-              {userRole !== "transporter" && (
-                <TableCell>
-                  <strong>Transporter</strong>
-                </TableCell>
-              )}
-              <TableCell>
-                <strong>Phone</strong>
+              <TableCell sx={{ color: "#000" }}>
+                <Phone fontSize="small" sx={{ mr: 0.5 }} />
+                Phone
               </TableCell>
-              <TableCell>
-                <strong>Pickup Location</strong>
+              <TableCell sx={{ color: "#000" }}>
+                <LocationOn fontSize="small" sx={{ mr: 0.5 }} />
+                Pickup
               </TableCell>
-              <TableCell>
-                <strong>Drop Location</strong>
+              <TableCell sx={{ color: "#000" }}>
+                <LocationOn fontSize="small" sx={{ mr: 0.5 }} />
+                Drop
               </TableCell>
-              <TableCell>
-                <strong>Distance (Km)</strong>
+              <TableCell sx={{ color: "#000" }}>
+                <Straighten fontSize="small" sx={{ mr: 0.5 }} />
+                Distance
               </TableCell>
-              <TableCell>
-                <strong>Total Cost</strong>
+              <TableCell sx={{ color: "#000" }}>
+                <AttachMoney fontSize="small" sx={{ mr: 0.5 }} />
+                Cost
               </TableCell>
-              <TableCell>
-                <strong>Booking Status</strong>
-              </TableCell>
-              <TableCell>
-                <strong>Actions</strong>
+              <TableCell sx={{ color: "#000" }}>Status</TableCell>
+              <TableCell sx={{ color: "#000" }}>Payment</TableCell>
+              <TableCell align="center" sx={{ color: "#000" }}>
+                Actions
               </TableCell>
             </TableRow>
           </TableHead>
-
           <TableBody>
-            {bookings.length > 0 ? (
-              bookings.map((booking, index) => {
-                const isCompletedOrCancelled =
-                  booking.bookingStatus === "completed" ||
-                  booking.bookingStatus === "cancelled";
-
-                return (
-                  <TableRow key={booking._id}>
-                    <TableCell>{index + 1}</TableCell>
-
-                    {userRole === "transporter" && (
-                      <>
-                        <TableCell>{booking.farmer?.name || "N/A"}</TableCell>
-                        <TableCell>{booking.farmer?.phone || "N/A"}</TableCell>
-                      </>
-                    )}
-                    {userRole !== "transporter" && (
-                      <>
-                        <TableCell>
-                          {booking.transporter?.name || "N/A"}
-                        </TableCell>
-                        <TableCell>
-                          {booking.transporter?.phone || "N/A"}
-                        </TableCell>
-                      </>
-                    )}
-                    <TableCell>{booking.pickupLocation}</TableCell>
-                    <TableCell>{booking.dropLocation}</TableCell>
-                    <TableCell>{booking.distanceInKm}</TableCell>
-                    <TableCell>₹{booking.totalCost}</TableCell>
-                    <TableCell>{booking.bookingStatus}</TableCell>
-
-                    <TableCell>
-                      {userRole !== "transporter" && (
-                        <Box display="flex" gap={1}>
-                          <Tooltip title="Edit">
-                            <Button
-                              variant="contained"
-                              color="info"
-                              size="small"
-                              onClick={() => handleEdit(booking)}
-                              disabled={isCompletedOrCancelled}
-                            >
-                              <CiEdit />
-                            </Button>
-                          </Tooltip>
-
-                          <Tooltip title="Delete">
-                            <Button
-                              variant="contained"
-                              color="error"
-                              size="small"
-                              onClick={() => handleDelete(booking._id)}
-                            >
-                              <AiFillDelete />
-                            </Button>
-                          </Tooltip>
-                        </Box>
-                      )}
-
-                      {userRole === "transporter" && (
-                        <Box display="flex" gap={1}>
-                          <Tooltip title="Accept">
-                            <span>
-                              <Button
-                                variant="contained"
-                                color="primary"
-                                size="small"
-                                onClick={() =>
-                                  handleAction(booking._id, "accepted")
-                                }
-                                disabled={
-                                  isCompletedOrCancelled ||
-                                  booking.bookingStatus !== "pending"
-                                }
-                              >
-                                Accept
-                              </Button>
-                            </span>
-                          </Tooltip>
-
-                          <Tooltip title="Cancel">
-                            <span>
-                              <Button
-                                variant="contained"
-                                color="error"
-                                size="small"
-                                onClick={() =>
-                                  handleAction(booking._id, "cancelled")
-                                }
-                                disabled={
-                                  isCompletedOrCancelled ||
-                                  booking.bookingStatus !== "pending"
-                                }
-                              >
-                                Cancel
-                              </Button>
-                            </span>
-                          </Tooltip>
-
-                          <Tooltip title="Complete">
-                            <span>
-                              <Button
-                                variant="contained"
-                                color="success"
-                                size="small"
-                                onClick={() =>
-                                  handleAction(booking._id, "completed")
-                                }
-                                disabled={booking.bookingStatus !== "accepted"}
-                              >
-                                Complete
-                              </Button>
-                            </span>
-                          </Tooltip>
-                        </Box>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                );
-              })
-            ) : (
+            {bookings.length === 0 && (
               <TableRow>
-                <TableCell colSpan={10} align="center">
-                  No bookings found.
+                <TableCell colSpan={10} align="center" sx={{ py: 4 }}>
+                  <Typography color="textSecondary">
+                    No bookings found.
+                  </Typography>
                 </TableCell>
               </TableRow>
             )}
+            {bookings.map((b, i) => {
+              const stat = statusColors[b.bookingStatus] || {};
+              const isPaid = b.paymentStatus === "paid";
+              return (
+                <TableRow
+                  key={b._id}
+                  hover
+                  sx={{
+                    "&:nth-of-type(odd)": {
+                      backgroundColor: theme.palette.action.hover,
+                    },
+                  }}
+                >
+                  <TableCell>{i + 1}</TableCell>
+                  <TableCell>
+                    {
+                      (userRole === "transporter" ? b.farmer : b.transporter)
+                        ?.name
+                    }
+                  </TableCell>
+                  <TableCell>
+                    {
+                      (userRole === "transporter" ? b.farmer : b.transporter)
+                        ?.phone
+                    }
+                  </TableCell>
+                  <TableCell>{b.pickupLocation}</TableCell>
+                  <TableCell>{b.dropLocation}</TableCell>
+                  <TableCell>{b.distanceInKm}</TableCell>
+                  <TableCell
+                    sx={{
+                      color: theme.palette.secondary.main,
+                      fontWeight: 600,
+                    }}
+                  >
+                    ₹{b.totalCost}
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      label={stat.label || b.bookingStatus}
+                      color={stat.color}
+                      size="small"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      label={isPaid ? "Paid" : "Unpaid"}
+                      color={isPaid ? "success" : "warning"}
+                      size="small"
+                    />
+                  </TableCell>
+                  <TableCell align="center">
+                    {userRole !== "transporter" ? (
+                      <>
+                        {/* Edit/Delete */}
+                        <Tooltip title="Edit">
+                          <Button
+                            startIcon={<Edit />}
+                            size="small"
+                            variant="outlined"
+                            color="info"
+                            onClick={() => handleEdit(b)}
+                            sx={{ mr: 1, textTransform: "none" }}
+                          >
+                            Edit
+                          </Button>
+                        </Tooltip>
+                        <Tooltip title="Delete">
+                          <Button
+                            startIcon={<Delete />}
+                            size="small"
+                            variant="contained"
+                            color="error"
+                            onClick={handleDelete(b._id)}
+                            sx={{ mr: 1, textTransform: "none" }}
+                          >
+                            Delete
+                          </Button>
+                        </Tooltip>
+
+                        {/* Pay button when accepted & not yet paid */}
+                        {b.bookingStatus === "accepted" && !isPaid && (
+                          <Tooltip title="Pay">
+                            <IconButton
+                              color="secondary"
+                              onClick={() => openPaymentDialog(b)}
+                            >
+                              <Payment />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </>
+                    ) : (
+                      <Stack
+                        direction="row"
+                        spacing={1}
+                        justifyContent="center"
+                      >
+                        {["accepted", "cancelled", "completed"].map(
+                          (action) => (
+                            <Tooltip
+                              key={action}
+                              title={
+                                action.charAt(0).toUpperCase() + action.slice(1)
+                              }
+                            >
+                              <span>
+                                <Button
+                                  size="small"
+                                  variant="contained"
+                                  color={statusColors[action]?.color}
+                                  disabled={
+                                    (action === "accepted" &&
+                                      b.bookingStatus !== "pending") ||
+                                    (action === "completed" &&
+                                      b.bookingStatus !== "accepted") ||
+                                    (action === "cancelled" &&
+                                      b.bookingStatus !== "pending")
+                                  }
+                                  onClick={handleAction(b._id, action)}
+                                  sx={{ textTransform: "none" }}
+                                >
+                                  {action.charAt(0).toUpperCase() +
+                                    action.slice(1)}
+                                </Button>
+                              </span>
+                            </Tooltip>
+                          )
+                        )}
+                      </Stack>
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </TableContainer>
 
-      {/* --------- Edit Modal --------- */}
-      <Modal open={editModalOpen} onClose={() => setEditModalOpen(false)}>
-        <Box
-          sx={{
-            width: 400,
-            p: 4,
-            backgroundColor: "white",
-            borderRadius: 2,
-            mx: "auto",
-            mt: "10%",
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
-          }}
+      {/* Edit Dialog */}
+      <Dialog
+        open={editOpen}
+        onClose={() => setEditOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle>Edit Booking</DialogTitle>
+        <DialogContent dividers>
+          <Box component="form" display="grid" gap={2} pt={1}>
+            <TextField
+              label="Distance (Km)"
+              name="distanceInKm"
+              type="number"
+              fullWidth
+              value={editData.distanceInKm || ""}
+              onChange={handleChange}
+            />
+            <TextField
+              label="Rate Per Km"
+              name="transportRatePerKm"
+              type="number"
+              fullWidth
+              value={editData.transportRatePerKm || ""}
+              InputProps={{ readOnly: true }}
+            />
+            <TextField
+              label="Total Cost"
+              name="totalCost"
+              type="number"
+              fullWidth
+              value={editData.totalCost || ""}
+              InputProps={{ readOnly: true }}
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="outlined" onClick={() => setEditOpen(false)}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={handleSave}>
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {/* Payment Dialog */}
+      <Dialog
+        open={paymentOpen}
+        onClose={() => setPaymentOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle
+          sx={{ backgroundColor: theme.palette.primary.main, color: "#fff" }}
         >
-          <Typography variant="h6">Edit Booking</Typography>
-          <TextField
-            type="number"
-            label="Distance (Km)"
-            name="distanceInKm"
-            value={editData.distanceInKm}
-            onChange={handleModalChange}
-            fullWidth
-          />
-          <TextField
-            label="Pickup Location"
-            name="pickupLocation"
-            value={editData.pickupLocation}
-            onChange={handleModalChange}
-            fullWidth
-          />
-          <TextField
-            label="Drop Location"
-            name="dropLocation"
-            value={editData.dropLocation}
-            onChange={handleModalChange}
-            fullWidth
-          />
-          <TextField
-            label="Rate Per Km"
-            name="transportRatePerKm"
-            value={editData.transportRatePerKm}
-            // onChange={handleModalChange}
-            InputProps={{
-              readOnly: true,
-            }}
-            fullWidth
-          />
-          <TextField
-            label="Total Cost"
-            name="totalCost"
-            value={editData.totalCost}
-            InputProps={{
-              readOnly: true,
-            }}
-            fullWidth
-          />
+          Make Payment
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={2} alignItems="center" pt={1}>
+            <Stack direction="row" spacing={2}>
+              <Button
+                variant={paymentMethod === "upi" ? "contained" : "outlined"}
+                onClick={() => setPaymentMethod("upi")}
+              >
+                UPI
+              </Button>
+              <Button
+                variant={paymentMethod === "card" ? "contained" : "outlined"}
+                startIcon={<CreditCard />}
+                onClick={() => setPaymentMethod("card")}
+              >
+                Card
+              </Button>
+            </Stack>
+
+            {paymentMethod === "upi" && (
+              <Box textAlign="center" mt={2}>
+                <img
+                  src="https://via.placeholder.com/200?text=UPI+QR+Code"
+                  alt="UPI QR Code"
+                  style={{ maxWidth: "100%" }}
+                />
+                <Typography variant="caption" display="block" mt={1}>
+                  Scan this QR with your UPI app
+                </Typography>
+              </Box>
+            )}
+
+            {paymentMethod === "card" && (
+              <Box component="form" display="grid" gap={2} width="100%">
+                <TextField
+                  label="Card Number"
+                  name="number"
+                  value={cardDetails.number}
+                  onChange={handleCardChange}
+                  fullWidth
+                />
+                <TextField
+                  label="Expiry"
+                  name="expiry"
+                  type="month"
+                  value={cardDetails.expiry}
+                  onChange={handleCardChange}
+                  fullWidth
+                />
+                <TextField
+                  label="CVV"
+                  name="cvv"
+                  type="password"
+                  inputProps={{ maxLength: 3 }}
+                  value={cardDetails.cvv}
+                  onChange={handleCardChange}
+                  fullWidth
+                />
+              </Box>
+            )}
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setPaymentOpen(false)}>Cancel</Button>
           <Button
             variant="contained"
-            color="primary"
-            onClick={handleModalSubmit}
+            disabled={
+              !paymentMethod ||
+              (paymentMethod === "card" &&
+                (!cardDetails.number ||
+                  !cardDetails.expiry ||
+                  !cardDetails.cvv))
+            }
+            onClick={confirmPayment}
           >
-            Save Changes
+            Pay
           </Button>
-        </Box>
-      </Modal>
+        </DialogActions>
+      </Dialog>
     </Box>
   );
 };

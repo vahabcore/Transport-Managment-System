@@ -1,3 +1,4 @@
+// PurchaseOrdersTable.jsx
 import { useState, useEffect } from "react";
 import {
   Box,
@@ -15,10 +16,38 @@ import {
   TextField,
   Typography,
   Paper,
+  Chip,
+  useTheme,
+  Tooltip,
+  Stack,
 } from "@mui/material";
+import {
+  Inventory2,
+  Edit,
+  Delete,
+  CheckCircle,
+  Cancel,
+  LocalShipping,
+  TaskAlt,
+  HighlightOff,
+  Person,
+  CalendarMonth,
+  LocationOn,
+  HourglassEmpty,
+  AttachMoney,
+} from "@mui/icons-material";
 import axiosInstance from "../api/axios";
 
+const statusMap = {
+  pending: { label: "Pending", color: "warning", icon: <HourglassEmpty /> },
+  confirmed: { label: "Confirmed", color: "info", icon: <CheckCircle /> },
+  shipped: { label: "Shipped", color: "primary", icon: <LocalShipping /> },
+  delivered: { label: "Delivered", color: "success", icon: <TaskAlt /> },
+  cancelled: { label: "Cancelled", color: "error", icon: <HighlightOff /> },
+};
+
 const PurchaseOrdersTable = () => {
+  const theme = useTheme();
   const [orders, setOrders] = useState([]);
   const [userRole, setUserRole] = useState("");
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -30,381 +59,305 @@ const PurchaseOrdersTable = () => {
   });
 
   useEffect(() => {
-    fetchOrders();
     const role = localStorage.getItem("userRole");
-    setUserRole(role || "");
+    setUserRole(role);
+    fetchOrders(role);
   }, []);
 
- const fetchOrders = async () => {
-   try {
-     const token = localStorage.getItem("token"); // Retrieve token from localStorage
-     const id = localStorage.getItem("id"); // Retrieve user id from localStorage
-     const role = localStorage.getItem("userRole");
-     // Determine URL based on user role (farmer or trader)
-    //  console.log("userRole :", userRole);
-     let url =
-       role === "farmer"
-         ? `/getPurchaseOrdersByFarmer/${id}` // If farmer, fetch purchase orders by farmer
-         : `/trader-purchase-orders/${id}`; // If trader, fetch purchase orders by trader
-
-    //  console.log(url); // Logging the URL for debugging
-
-     // Make the request to the server with the Authorization header
-     const res = await axiosInstance.get(url, {
-       headers: { Authorization: `Bearer ${token}` },
-     });
-
-     // Check if the response contains purchase orders and update the state
-     if (res.data && res.data.purchaseOrders) {
-    //    console.log(res.data.purchaseOrders); // Debugging response data
-       setOrders(res.data.purchaseOrders); // Update state with fetched purchase orders
-     } else {
-       console.error("No purchase orders found in the response.");
-     }
-   } catch (error) {
-     console.error("Failed to fetch orders:", error); // Logging errors if the request fails
-   }
- };
-
+  const fetchOrders = async (role) => {
+    const token = localStorage.getItem("token");
+    const id = localStorage.getItem("id");
+    const url =
+      role === "farmer"
+        ? `/getPurchaseOrdersByFarmer/${id}`
+        : `/trader-purchase-orders/${id}`;
+    try {
+      const { data } = await axiosInstance.get(url, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setOrders(data.purchaseOrders || []);
+    } catch (e) {
+      console.error("Fetch failed:", e);
+    }
+  };
 
   const handleEditClick = (order) => {
-    setEditData(order);
+    setEditData({ ...order });
     setEditModalOpen(true);
   };
 
   const handleDeleteClick = async (orderId) => {
-    try {
-      const token = localStorage.getItem("token");
-      await axiosInstance.delete(`/purchase-orders/${orderId}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      fetchOrders();
-    } catch (error) {
-      console.error("Delete failed:", error);
-    }
+    const token = localStorage.getItem("token");
+    await axiosInstance.delete(`/purchase-orders/${orderId}`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    fetchOrders(userRole);
   };
 
   const handleStatusUpdate = async (orderId, newStatus) => {
-    try {
-      const token = localStorage.getItem("token");
-      await axiosInstance.patch(
-        `/purchase-orders/${orderId}`,
-        { status: newStatus },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      fetchOrders();
-    } catch (error) {
-      console.error("Status update failed:", error);
-    }
+    const token = localStorage.getItem("token");
+    await axiosInstance.patch(
+      `/purchase-orders/${orderId}`,
+      { status: newStatus },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    fetchOrders(userRole);
   };
 
- const handleModalChange = (e) => {
-   const { name, value } = e.target;
-   const numericValue =
-     name === "quantity" || name === "pricePerUnit" ? Number(value) : value;
-
-   setEditData((prev) => {
-     const updatedData = {
-       ...prev,
-       [name]: numericValue,
-     };
-     if (name === "quantity" || name === "pricePerUnit") {
-       updatedData.totalAmount =
-         Number(updatedData.quantity) * Number(updatedData.pricePerUnit);
-     }
-     return updatedData;
-   });
- };
-
+  const handleModalChange = (e) => {
+    const { name, value } = e.target;
+    setEditData((prev) => {
+      const upd = { ...prev, [name]: value };
+      if (name === "quantity" || name === "pricePerUnit") {
+        upd.totalAmount = upd.quantity * upd.pricePerUnit;
+      }
+      return upd;
+    });
+  };
 
   const handleModalSubmit = async (e) => {
     e.preventDefault();
-    try {
-      const token = localStorage.getItem("token");
-      await axiosInstance.patch(
-        `/purchase-orders/${editData._id}`,
-        {
-          quantity: editData.quantity,
-          pricePerUnit: editData.pricePerUnit,
-          totalAmount: editData.totalAmount,
-          deliveryAddress: editData.deliveryAddress,
-          deliveryDate: editData.deliveryDate,
-        },
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-      setEditModalOpen(false);
-      fetchOrders();
-    } catch (error) {
-      console.error("Failed to update:", error);
-    }
+    const token = localStorage.getItem("token");
+    await axiosInstance.patch(
+      `/purchase-orders/${editData._id}`,
+      {
+        quantity: editData.quantity,
+        pricePerUnit: editData.pricePerUnit,
+        totalAmount: editData.totalAmount,
+        deliveryAddress: editData.deliveryAddress,
+        deliveryDate: editData.deliveryDate,
+      },
+      { headers: { Authorization: `Bearer ${token}` } }
+    );
+    setEditModalOpen(false);
+    fetchOrders(userRole);
   };
 
   return (
-    <Box p={3}>
-        <Typography variant="h5" fontWeight="bold" mb={3}>
-                Orders List
-              </Typography>
-      <TableContainer component={Paper}>
+    <Box p={4} sx={{ background: theme.palette.background.default }}>
+      {/* Title */}
+      <Box display="flex" alignItems="center" mb={3}>
+        <Inventory2 fontSize="large" color="primary" />
+        <Typography variant="h5" fontWeight="bold" color="primary" ml={1}>
+          Orders List
+        </Typography>
+      </Box>
+
+      {/* Table */}
+      <TableContainer
+        component={Paper}
+        sx={{
+          borderRadius: 3,
+          boxShadow: 4,
+          overflow: "hidden",
+        }}
+      >
         <Table>
-          <TableHead>
+          <TableHead sx={{ backgroundColor: theme.palette.primary.light }}>
             <TableRow>
-              <TableCell>Goods</TableCell>
-              <TableCell>Quantity</TableCell>
-              <TableCell>Price/Unit</TableCell>
-              <TableCell>Total Amount</TableCell>
-              <TableCell>Delivery Address</TableCell>
-              <TableCell>Delivery Date</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell>
-                {userRole === "trader" ? "Farmer Details" : "Trader Details"}
+              <TableCell sx={{ color: "#000" }}>
+                <strong>Goods</strong>
               </TableCell>
-              <TableCell align="center">Action</TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <Inventory2 fontSize="small" sx={{ mr: 0.5 }} />
+                Qty
+              </TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <AttachMoney fontSize="small" sx={{ mr: 0.5 }} />
+                Price/Unit
+              </TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <AttachMoney fontSize="small" sx={{ mr: 0.5 }} />
+                Total
+              </TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <LocationOn fontSize="small" sx={{ mr: 0.5 }} />
+                Address
+              </TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <CalendarMonth fontSize="small" sx={{ mr: 0.5 }} />
+                Date
+              </TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <strong>Status</strong>
+              </TableCell>
+              <TableCell sx={{ color: "#000" }}>
+                <Person fontSize="small" sx={{ mr: 0.5 }} />
+                {userRole === "trader" ? "Farmer" : "Trader"}
+              </TableCell>
+              <TableCell align="center" sx={{ color: "#000" }}>
+                <strong>Action</strong>
+              </TableCell>
             </TableRow>
           </TableHead>
+
           <TableBody>
-            {orders.map((order) => (
-              <TableRow key={order._id}>
-                <TableCell>{order.goods?.name}</TableCell>
-                <TableCell>{order.quantity}</TableCell>
-                <TableCell>₹{order.pricePerUnit}</TableCell>
-                <TableCell>₹{order.totalAmount}</TableCell>
-                <TableCell>{order.deliveryAddress}</TableCell>
-                <TableCell>
-                  {new Date(order.deliveryDate).toLocaleDateString()}
-                </TableCell>
-                <TableCell style={{ textTransform: "capitalize" }}>
-                  {order.status}
-                </TableCell>
-                <TableCell>
-                  {userRole === "trader" ? (
-                    <>
-                      <Typography>{order.goods?.farmer.name}</Typography>
-                      <Typography variant="body2" color="text.secondary">
-                        {order.goods?.farmer?.phone}
+            {orders.map((o) => {
+              const st = statusMap[o.status] || {};
+              return (
+                <TableRow
+                  key={o._id}
+                  hover
+                  sx={{
+                    "&:hover": { backgroundColor: theme.palette.action.hover },
+                  }}
+                >
+                  <TableCell>{o.goods?.name}</TableCell>
+                  <TableCell>{o.quantity}</TableCell>
+                  <TableCell>₹{o.pricePerUnit}</TableCell>
+                  <TableCell>₹{o.totalAmount}</TableCell>
+                  <TableCell>{o.deliveryAddress}</TableCell>
+                  <TableCell>
+                    {new Date(o.deliveryDate).toLocaleDateString()}
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      icon={st.icon}
+                      label={st.label}
+                      color={st.color}
+                      size="small"
+                    />
+                  </TableCell>
+                  <TableCell>
+                    <Stack spacing={0.5}>
+                      <Typography>
+                        {userRole === "trader"
+                          ? o.goods?.farmer.name
+                          : o.trader?.name}
                       </Typography>
-                    </>
-                  ) : (
-                    <>
-                      <Typography>{order.trader?.name}</Typography>
                       <Typography variant="body2" color="text.secondary">
-                        {order.trader?.phone}
+                        {userRole === "trader"
+                          ? o.goods?.farmer.phone
+                          : o.trader?.phone}
                       </Typography>
-                    </>
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  {userRole === "trader" ? (
-                    <>
-                      <Button
-                        variant="outlined"
-                        size="small"
-                        onClick={() => handleEditClick(order)}
-                        sx={{ mr: 1 }}
-                      >
-                        Edit
-                      </Button>
-                      <Button
-                        variant="contained"
-                        color="error"
-                        size="small"
-                        onClick={() => handleDeleteClick(order._id)}
-                      >
-                        Delete
-                      </Button>
-                    </>
-                  ) : (
-                    <>
-                      {order.status === "pending" && (
-                        <>
+                    </Stack>
+                  </TableCell>
+                  <TableCell align="center">
+                    {userRole === "trader" ? (
+                      <>
+                        <Tooltip title="Edit">
                           <Button
-                            variant="contained"
-                            color="success"
+                            startIcon={<Edit />}
                             size="small"
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "confirmed")
-                            }
-                            sx={{ mr: 1 }}
+                            variant="outlined"
+                            sx={{
+                              mr: 1,
+                              borderColor: theme.palette.info.main,
+                              color: theme.palette.info.main,
+                            }}
+                            onClick={() => handleEditClick(o)}
                           >
-                            Confirm
+                            Edit
                           </Button>
+                        </Tooltip>
+                        <Tooltip title="Delete">
                           <Button
+                            startIcon={<Delete />}
+                            size="small"
                             variant="contained"
                             color="error"
-                            size="small"
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "cancelled")
-                            }
+                            onClick={() => handleDeleteClick(o._id)}
                           >
-                            Cancel
+                            Delete
                           </Button>
-                        </>
-                      )}
-
-                      {order.status === "confirmed" && (
-                        <>
-                          <Button
-                            variant="contained"
-                            color="info"
-                            size="small"
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "shipped")
-                            }
-                            sx={{ mr: 1 }}
-                          >
-                            Shipped
-                          </Button>
-                          <Button
-                            variant="contained"
-                            color="warning"
-                            size="small"
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "delivered")
-                            }
-                          >
-                            Delivered
-                          </Button>
-                        </>
-                      )}
-
-                      {order.status === "shipped" && (
-                        <>
-                          <Button
-                            variant="contained"
-                            color="info"
-                            size="small"
-                            disabled
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "shipped")
-                            }
-                            sx={{ mr: 1 }}
-                          >
-                            Shipped
-                          </Button>
-                          <Button
-                            variant="contained"
-                            color="warning"
-                            size="small"
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "delivered")
-                            }
-                          >
-                            Delivered
-                          </Button>
-                        </>
-                      )}
-                      {order.status === "delivered" && (
-                        <>
-                          <Button
-                            variant="contained"
-                            color="info"
-                            size="small"
-                            disabled
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "shipped")
-                            }
-                            sx={{ mr: 1 }}
-                          >
-                            Shipped
-                          </Button>
-                          <Button
-                            variant="contained"
-                            color="warning"
-                            size="small"
-                            disabled
-                            onClick={() =>
-                              handleStatusUpdate(order._id, "delivered")
-                            }
-                          >
-                            Delivered
-                          </Button>
-                        </>
-                      )}
-                      {order.status === "cancelled" && (
-                        <>
-                          <Button
-                            variant="contained"
-                            color="success"
-                            size="small"
-                            disabled
-                            sx={{ mr: 1 }}
-                          >
-                            Confirm
-                          </Button>
-                          <Button
-                            variant="contained"
-                            color="error"
-                            size="small"
-                            disabled
-                          >
-                            Cancel
-                          </Button>
-                        </>
-                      )}
-                    </>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
+                        </Tooltip>
+                      </>
+                    ) : (
+                      Object.entries(statusMap).map(([key, info]) =>
+                        key === o.status ? (
+                          <></>
+                        ) : (
+                          <Tooltip title={info.label} key={key}>
+                            <Button
+                              disabled={
+                                o.status === "cancelled" ||
+                                o.status === "delivered"
+                                  ? "true"
+                                  : ""
+                              }
+                              size="small"
+                              variant="contained"
+                              color={info.color}
+                              sx={{ mr: 1 }}
+                              onClick={() => handleStatusUpdate(o._id, key)}
+                            >
+                              {info.icon}
+                            </Button>
+                          </Tooltip>
+                        )
+                      )
+                    )}
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </TableContainer>
 
-      {/* Edit Modal */}
-      <Dialog open={editModalOpen} onClose={() => setEditModalOpen(false)}>
-        <DialogTitle>Edit Order</DialogTitle>
-        <form onSubmit={handleModalSubmit}>
-          <DialogContent dividers>
-            <Box display="flex" flexDirection="column" gap={2}>
-              <TextField
-                label="Quantity"
-                type="number"
-                name="quantity"
-                value={editData.quantity}
-                onChange={handleModalChange}
-                fullWidth
-                required
-              />
-              <TextField
-                label="Price Per Unit"
-                type="number"
-                name="pricePerUnit"
-                value={editData.pricePerUnit}
-                onChange={handleModalChange}
-                fullWidth
-                required
-              />
-              <TextField
-                label="Delivery Address"
-                type="text"
-                name="deliveryAddress"
-                value={editData.deliveryAddress}
-                onChange={handleModalChange}
-                fullWidth
-                required
-              />
-              <TextField
-                label="Delivery Date"
-                type="date"
-                name="deliveryDate"
-                value={editData.deliveryDate?.split("T")[0] || ""}
-                onChange={handleModalChange}
-                fullWidth
-                InputLabelProps={{ shrink: true }}
-                required
-              />
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setEditModalOpen(false)} variant="outlined">
-              Cancel
-            </Button>
-            <Button type="submit" variant="contained">
-              Update
-            </Button>
-          </DialogActions>
-        </form>
+      {/* Edit Dialog */}
+      <Dialog
+        open={editModalOpen}
+        onClose={() => setEditModalOpen(false)}
+        maxWidth="xs"
+        fullWidth
+      >
+        <DialogTitle
+          sx={{
+            backgroundColor: theme.palette.primary.main,
+            color: "#fff",
+          }}
+        >
+          Update Order
+        </DialogTitle>
+        <DialogContent dividers>
+          <Box
+            component="form"
+            onSubmit={handleModalSubmit}
+            sx={{ display: "grid", gap: 2, pt: 1 }}
+          >
+            <TextField
+              label="Quantity"
+              name="quantity"
+              type="number"
+              value={editData.quantity}
+              onChange={handleModalChange}
+              fullWidth
+            />
+            <TextField
+              label="Price/Unit"
+              name="pricePerUnit"
+              type="number"
+              value={editData.pricePerUnit}
+              onChange={handleModalChange}
+              fullWidth
+            />
+            <TextField
+              label="Delivery Address"
+              name="deliveryAddress"
+              value={editData.deliveryAddress}
+              onChange={handleModalChange}
+              fullWidth
+            />
+            <TextField
+              label="Delivery Date"
+              name="deliveryDate"
+              type="date"
+              value={editData.deliveryDate?.split("T")[0] || ""}
+              onChange={handleModalChange}
+              fullWidth
+              InputLabelProps={{ shrink: true }}
+            />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button variant="outlined" onClick={() => setEditModalOpen(false)}>
+            Cancel
+          </Button>
+          <Button variant="contained" type="submit">
+            Update
+          </Button>
+        </DialogActions>
       </Dialog>
     </Box>
   );
