@@ -6,7 +6,7 @@ The **Market Yard Transport Management System** is a comprehensive web-based pla
 ## 2. Target Audience & Roles
 The system accommodates four primary types of users, each with tailored interfaces and capabilities:
 
-### 🌾 Farmers
+###  Farmers
 * **Goal**: Sell agricultural produce efficiently and arrange transport if necessary.
 * **Capabilities**: 
   * Register and manage their profile.
@@ -14,21 +14,21 @@ The system accommodates four primary types of users, each with tailored interfac
   * View purchase orders placed by Traders.
   * Book transport for shipping their goods (if they handle the shipping).
 
-### 🛒 Traders
+###  Traders
 * **Goal**: Source agricultural goods from farmers and manage inbound logistics.
 * **Capabilities**:
   * Browse available goods listed by farmers.
   * Place "Purchase Orders" for desired goods.
   * Book transport to bring purchased goods from the farm/market yard to their facilities.
 
-### 🚚 Transporters
+###  Transporters
 * **Goal**: Provide logistics services and manage freight bookings.
 * **Capabilities**:
   * Register as a verified transport provider.
   * View available transport bookings placed by Farmers or Traders.
   * Accept and manage trips, updating the status of the delivery.
 
-### 👑 System Administrator
+###  System Administrator
 * **Goal**: Oversee platform operations, manage users, and resolve disputes.
 * **Capabilities**:
   * Dashboard access to view system-wide metrics.
